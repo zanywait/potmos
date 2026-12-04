@@ -3,7 +3,7 @@
    - 아이콘/매니페스트 등 정적 파일은 "캐시 우선".
    - API·다른 도메인 요청은 건드리지 않는다(서버 연결 시 데이터가 캐시되지 않도록).
    배포 후 캐시를 강제로 새로 받게 하려면 VERSION 만 올리면 된다. */
-const VERSION = 'potmos-v418';
+const VERSION = 'potmos-v485';
 // 라운드 168: 내장 에셋(assets/emb · 이름 = 내용 해시라 바뀌지 않음)은 버전과 따로 오래 두는 캐시 — 앱을 업데이트해도 다시 받지 않는다
 const EMB = 'potmos-emb-1';
 const isEmb = (p) => /\/assets\/emb\/[0-9a-f]{12}\.(webp|png|jpg|mp3)$/i.test(p);
@@ -13,7 +13,7 @@ let warming = null;
 async function warmEmb(files){
   try{
     const c = await caches.open(EMB);
-    const cv = await caches.open(VERSION);   // 라운드 369: 퀴즈 · 여행 배경 · 도움말 그림(이름이 그대로라 버전 캐시에 · 새 버전이면 다시 받음)
+    const cv = await caches.open(VERSION);   /* 라운드 369: 퀴즈 · 여행 배경 · 도움말 그림(이름이 그대로라 버전 캐시에 · 새 버전이면 다시 받음) */
     for(const f of files){
       if(/^assets\/(quiz|explore|help)\/[\w-]+\.(webp|png|jpg)$/i.test(f)){ const u = './' + f; if(await caches.match(u)) continue; try{ const res = await fetch(u); if(res.ok) await cv.put(u, res); }catch(e){} continue; }
       if(!/^[0-9a-f]{12}\.(webp|png|jpg|mp3)$/i.test(f)) continue; const u = './assets/emb/' + f; if(await c.match(u)) continue; try{ const res = await fetch(u); if(res.ok) await c.put(u, res); }catch(e){} }
@@ -55,11 +55,15 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (/^\/ops(\/|$)/.test(url.pathname)) return;   // 라운드 84: 운영 콘솔(PWA)은 자기 서비스 워커가 맡는다 — 앱 캐시(index.html)에 섞이지 않게
+  if (/^\/ops(\/|$)/.test(url.pathname)) return;   /* 라운드 84: 운영 콘솔(PWA)은 자기 서비스 워커가 맡는다 — 앱 캐시(index.html)에 섞이지 않게 */
 
   // 라운드 37: 공개 약관 페이지(refund.html 등)는 그대로 네트워크에서 — 앱 화면(index.html) 캐시에 섞이지 않게
   if (req.mode === 'navigate' && /\/[a-z]+\.html$/i.test(url.pathname) && !/\/index\.html$/i.test(url.pathname)) {
-    e.respondWith(fetch(req).catch(() => caches.match('./index.html')));
+    // 라운드 471(2026-11-28 외부 점검 보고 '발견 사항 07'): 오프라인일 때 약관 대신 앱 화면(index.html)이 열리던 것 → 연결이 필요하다는 안내 페이지
+    e.respondWith(fetch(req).catch(() => new Response('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POTMOS</title></head>'
+      + '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0d14;color:#e9e4d8;font-family:system-ui,sans-serif;text-align:center;padding:24px">'
+      + '<div><p style="font-size:17px;margin:0 0 8px">인터넷 연결이 필요해요</p><p style="font-size:14px;opacity:.7;margin:0 0 20px">약관 · 정책 문서는 연결된 뒤에 볼 수 있어요.</p>'
+      + '<a href="./" style="color:#d8b56a">앱으로 돌아가기</a></div></body></html>', { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })));
     return;
   }
   if (req.mode === 'navigate') {
@@ -74,14 +78,14 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  if (isEmb(url.pathname)) {   // 라운드 168: 내장 에셋 = 오래 두는 캐시 우선 · 네트워크가 한 번 끊겨도 한 번 더 받아 본다
+  if (isEmb(url.pathname)) {   /* 라운드 168: 내장 에셋 = 오래 두는 캐시 우선 · 네트워크가 한 번 끊겨도 한 번 더 받아 본다 */
     e.respondWith(caches.open(EMB).then((c) => c.match(req, { ignoreSearch:true }).then((hit) => hit || fetch(req).catch(() => fetch(req)).then((res) => {
       if (res && res.ok && !url.search) c.put(req, res.clone());
       return res;
     }))));
     return;
   }
-  const isStatic = /\.(png|jpe?g|webp|svg|ico|webmanifest|mp3)$/i.test(url.pathname);   // 라운드 166: 그 밖의 정적 파일도 캐시 우선
+  const isStatic = /\.(png|jpe?g|webp|svg|ico|webmanifest|mp3)$/i.test(url.pathname);   /* 라운드 166: 그 밖의 정적 파일도 캐시 우선 */
   if (!isStatic) return;
   e.respondWith(
     caches.match(req).then((hit) => hit || fetch(req).then((res) => {
