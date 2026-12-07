@@ -3,25 +3,28 @@
    - 아이콘/매니페스트 등 정적 파일은 "캐시 우선".
    - API·다른 도메인 요청은 건드리지 않는다(서버 연결 시 데이터가 캐시되지 않도록).
    배포 후 캐시를 강제로 새로 받게 하려면 VERSION 만 올리면 된다. */
-const VERSION = 'potmos-v511';
+const VERSION = 'potmos-v514';
 // 라운드 168: 내장 에셋(assets/emb · 이름 = 내용 해시라 바뀌지 않음)은 버전과 따로 오래 두는 캐시 — 앱을 업데이트해도 다시 받지 않는다
 const EMB = 'potmos-emb-1';
 const isEmb = (p) => /\/assets\/emb\/[0-9a-f]{12}\.(webp|png|jpg|mp3)$/i.test(p);
 /* 라운드 340(대표님 2026-11-18 '다이어트'): 설치 · 업데이트 때 전체(약 40MB · 4세계)를 미리 받던 것을 없앰.
    그림은 처음 볼 때 받아 두고(아래 fetch), 앱이 '와이파이 · 데이터 절약 아님 · 쉬는 때'에 입장한 세계 + 공통 몫만 목록으로 보내면(warm 메시지) 아직 없는 것만 하나씩 받음 */
 let warming = null;
-async function warmEmb(files){
+async function warmEmb(files, sig){
+  let k = 0, bad = 0;
   try{
     const c = await caches.open(EMB);
     const cv = await caches.open(VERSION);   /* 라운드 369: 퀴즈 · 여행 배경 · 도움말 그림(이름이 그대로라 버전 캐시에 · 새 버전이면 다시 받음) */
     for(const f of files){
       if(/^assets\/(quiz|explore|help)\/[\w-]+\.(webp|png|jpg)$/i.test(f)){ const u = './' + f; if(await caches.match(u)) continue; try{ const res = await fetch(u); if(res.ok) await cv.put(u, res); }catch(e){} continue; }
-      if(!/^[0-9a-f]{12}\.(webp|png|jpg|mp3)$/i.test(f)) continue; const u = './assets/emb/' + f; if(await c.match(u)) continue; try{ const res = await fetch(u); if(res.ok) await c.put(u, res); }catch(e){} }
+      if(!/^[0-9a-f]{12}\.(webp|png|jpg|mp3)$/i.test(f)) continue; const u = './assets/emb/' + f; if(await c.match(u)) continue; try{ const res = await fetch(u); if(res.ok) await c.put(u, res); else bad++; }catch(e){ bad++; }
+      if(++k % 4 === 0) await new Promise(r => setTimeout(r, 120)); }   /* 라운드 558(12번): 네 개마다 잠깐 쉼 — 앱 요청 · 그림과 통신 · 저장을 다투지 않게 */
+    if(sig && !bad){ const cs = await self.clients.matchAll({ type:'window' }); cs.forEach(x => x.postMessage({ type:'warmDone', sig })); }   /* 다 받음 → 앱이 기억(다음부터 안 훑음) */
   }catch(e){}
 }
 self.addEventListener('message', (e) => {
   const d = e.data || {};
-  if (d.type === 'warm' && Array.isArray(d.files)) { if (warming) return; warming = warmEmb(d.files.slice(0, 2000)).finally(() => { warming = null; }); e.waitUntil(warming); }
+  if (d.type === 'warm' && Array.isArray(d.files)) { if (warming) return; warming = warmEmb(d.files.slice(0, 2000), typeof d.sig === 'string' ? d.sig.slice(0, 200) : '').finally(() => { warming = null; }); e.waitUntil(warming); }
 });
 const SHELL = [
   './',
