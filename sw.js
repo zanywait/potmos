@@ -3,7 +3,7 @@
    - 아이콘/매니페스트 등 정적 파일은 "캐시 우선".
    - API·다른 도메인 요청은 건드리지 않는다(서버 연결 시 데이터가 캐시되지 않도록).
    배포 후 캐시를 강제로 새로 받게 하려면 VERSION 만 올리면 된다. */
-const VERSION = 'potmos-v521';
+const VERSION = 'potmos-v522';
 // 라운드 168: 내장 에셋(assets/emb · 이름 = 내용 해시라 바뀌지 않음)은 버전과 따로 오래 두는 캐시 — 앱을 업데이트해도 다시 받지 않는다
 const EMB = 'potmos-emb-1';
 const isEmb = (p) => /\/assets\/emb\/[0-9a-f]{12}\.(webp|png|jpg|mp3)$/i.test(p);
@@ -102,12 +102,20 @@ self.addEventListener('fetch', (e) => {
 
 /* 라운드 112: 휴대폰 푸시 알림 — 서버(Web Push · aes128gcm)가 보낸 { title, body, tag, url } 을 알림으로 띄우고, 누르면 앱을 연다 */
 self.addEventListener('push', (e) => {
-  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
   const title = d.title || 'POTMOS';
+  /* 라운드 566(대표님 12-08 '알림이 작동 안 해'): 받아서 띄운 결과를 열려 있는 앱 화면과 서버에 알림 — 서버는 '보냄'인데 폰에 안 뜰 때 어디서 사라졌는지 알 수 있게(확인표 n 만 보냄) */
+  const tell = (stage, err) => Promise.all([
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => cs.forEach((c) => c.postMessage({ type: 'pushGot', stage, err: err || '', tag: d.tag || '', n: d.n || '' }))).catch(() => {}),
+    (d.n && typeof d.ack === 'string' && /^https:\/\//.test(d.ack))
+      ? fetch(d.ack + '?n=' + encodeURIComponent(d.n) + '&s=' + stage + (err ? '&e=' + encodeURIComponent(err) : ''), { method: 'POST', mode: 'no-cors', keepalive: true }).catch(() => {}) : null,
+  ]);
   e.waitUntil(self.registration.showNotification(title, {
-    body: d.body || '', tag: d.tag || 'potmos', renotify: !!d.tag, icon: './icons/icon-192.png', badge: './icons/badge-96.png',
+    body: d.body || '', tag: d.tag || 'potmos', renotify: !!d.tag,
+    icon: './icons/icon-192.png', badge: './icons/badge-96.png',
     data: { url: d.url || './' }, vibrate: [80, 40, 80],
-  }));
+  }).then(() => tell('shown'), (err) => tell('error', String((err && err.message) || err).slice(0, 80))));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
