@@ -1,9 +1,9 @@
 /* POTMOS — 서비스 워커 (홈 화면 앱 설치 + 앱 껍데기 오프라인 캐시)
-   - 화면(HTML)은 "네트워크 우선": 새 버전을 배포하면 바로 반영되고, 오프라인일 때만 캐시본을 보여준다.
+   - 앱 화면(/ · index.html)은 "저장본 먼저"(라운드 573): 저장해 둔 판으로 바로 열고 새 판은 뒤에서 받아 다음 실행 때 반영. 처음 열 때만 네트워크를 기다린다.
    - 아이콘/매니페스트 등 정적 파일은 "캐시 우선".
    - API·다른 도메인 요청은 건드리지 않는다(서버 연결 시 데이터가 캐시되지 않도록).
    배포 후 캐시를 강제로 새로 받게 하려면 VERSION 만 올리면 된다. */
-const VERSION = 'potmos-v525';
+const VERSION = 'potmos-v527';
 // 라운드 168: 내장 에셋(assets/emb · 이름 = 내용 해시라 바뀌지 않음)은 버전과 따로 오래 두는 캐시 — 앱을 업데이트해도 다시 받지 않는다
 const EMB = 'potmos-emb-1';
 const isEmb = (p) => /\/assets\/emb\/[0-9a-f]{12}\.(webp|png|jpg|mp3)$/i.test(p);
@@ -69,6 +69,21 @@ self.addEventListener('fetch', (e) => {
       + '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0d14;color:#e9e4d8;font-family:system-ui,sans-serif;text-align:center;padding:24px">'
       + '<div><p style="font-size:17px;margin:0 0 8px">인터넷 연결이 필요해요</p><p style="font-size:14px;opacity:.7;margin:0 0 20px">약관 · 정책 문서는 연결된 뒤에 볼 수 있어요.</p>'
       + '<a href="./" style="color:#d8b56a">앱으로 돌아가기</a></div></body></html>', { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })));
+    return;
+  }
+  /* 라운드 573(대표님 12-09 '출발'): 앱 화면(/ · /index.html)은 저장해 둔 판으로 바로 열고, 새 판은 뒤에서 받아 다음 실행 때 적용
+     (예전 = 네트워크 먼저 → 열 때마다 서버 확인 · 배포 뒤엔 2.4MB 를 다 받을 때까지 빈 화면). 처음 열 때(저장본 없음)만 네트워크를 기다림.
+     점검 모드 · 세션 · 데이터는 서버 응답이라 그대로 바로 걸림. 새 서비스 워커가 들어오면 ResumeGuard 가 돌아올 때 새로 고침(라운드 551). */
+  if (req.mode === 'navigate' && /\/(index\.html)?$/i.test(url.pathname)) {
+    const net = fetch('./index.html', { cache: 'no-cache', credentials: 'same-origin' }).then((res) => {
+      if (res && res.ok && !res.redirected && /text\/html/i.test(res.headers.get('content-type') || '')) {
+        const copy = res.clone(); return caches.open(VERSION).then((c) => c.put('./index.html', copy)).then(() => res, () => res);
+      }
+      return res;
+    });
+    e.waitUntil(net.catch(() => {}));
+    e.respondWith(caches.match('./index.html').then((hit) => hit || net.then((res) => (res && res.ok ? res : caches.match('./').then((r) => r || res))))
+      .catch(() => caches.match('./index.html').then((r) => r || caches.match('./')).then((r) => r || Response.error())));
     return;
   }
   if (req.mode === 'navigate') {
