@@ -3,7 +3,7 @@
    - 아이콘/매니페스트 등 정적 파일은 "캐시 우선".
    - API·다른 도메인 요청은 건드리지 않는다(서버 연결 시 데이터가 캐시되지 않도록).
    배포 후 캐시를 강제로 새로 받게 하려면 VERSION 만 올리면 된다. */
-const VERSION = 'potmos-v539';
+const VERSION = 'potmos-v540';
 // 라운드 168: 내장 에셋(assets/emb · 이름 = 내용 해시라 바뀌지 않음)은 버전과 따로 오래 두는 캐시 — 앱을 업데이트해도 다시 받지 않는다
 const EMB = 'potmos-emb-1';
 const isEmb = (p) => /\/assets\/emb\/[0-9a-f]{12}\.(webp|png|jpg|mp3)$/i.test(p);
@@ -37,6 +37,7 @@ const SHELL = [
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
   './icons/favicon-32.png',
+  './icons/mark-whisky.png', './icons/mark-wine.png', './icons/mark-watch.png', './icons/mark-vehicle.png', './icons/mark-wonders.png',   /* 라운드 589: 알림 오른쪽 그림 */
 ];
 
 self.addEventListener('install', (e) => {
@@ -133,7 +134,7 @@ self.addEventListener('push', (e) => {
   ]);
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || '', tag: d.tag || 'potmos', renotify: !!d.tag,
-    icon: './icons/icon-192.png', badge: './icons/badge-96.png',
+    icon: (typeof d.icon === 'string' && /^\.\/icons\/mark-[a-z]+\.png$/.test(d.icon)) ? d.icon : './icons/icon-192.png', badge: './icons/badge-96.png',   /* 라운드 589: 세계 알림 = 오른쪽 그림 지갑 마크(서버가 정한 우리 그림만) */
     data: { url: d.url || './' }, vibrate: [80, 40, 80],
   }).then(() => tell('shown'), (err) => tell('error', String((err && err.message) || err).slice(0, 80))));
 });
