@@ -3,7 +3,7 @@
    - 아이콘/매니페스트 등 정적 파일은 "캐시 우선".
    - API·다른 도메인 요청은 건드리지 않는다(서버 연결 시 데이터가 캐시되지 않도록).
    배포 후 캐시를 강제로 새로 받게 하려면 VERSION 만 올리면 된다. */
-const VERSION = 'potmos-v554';
+const VERSION = 'potmos-v555';
 // 라운드 168: 내장 에셋(assets/emb · 이름 = 내용 해시라 바뀌지 않음)은 버전과 따로 오래 두는 캐시 — 앱을 업데이트해도 다시 받지 않는다
 const EMB = 'potmos-emb-1';
 const isEmb = (p) => /\/assets\/emb\/[0-9a-f]{12}\.(webp|png|jpg|mp3)$/i.test(p);
@@ -79,7 +79,7 @@ self.addEventListener('fetch', (e) => {
   }
   /* 라운드 573(대표님 12-09 '출발'): 앱 화면(/ · /index.html)은 저장해 둔 판으로 바로 열고, 새 판은 뒤에서 받아 다음 실행 때 적용
      (예전 = 네트워크 먼저 → 열 때마다 서버 확인 · 배포 뒤엔 2.4MB 를 다 받을 때까지 빈 화면). 처음 열 때(저장본 없음)만 네트워크를 기다림.
-     점검 모드 · 세션 · 데이터는 서버 응답이라 그대로 바로 걸림. 새 서비스 워커가 들어오면 ResumeGuard 가 돌아올 때 새로 고침(라운드 551). */
+     점검 모드 · 세션 · 데이터는 서버 응답이라 그대로 바로 걸림. 새 서비스 워커가 들어오면 ResumeGuard 가 새로 고침(라운드 551 = 돌아올 때 · 라운드 608 = 켠 직후 30초 안에도). */
   if (req.mode === 'navigate' && /\/(index\.html)?$/i.test(url.pathname)) {
     const net = fetch('./', { cache: 'no-cache', credentials: 'same-origin' }).then((res) => {   /* 라운드 576: './' 로 받음 = 브라우저가 이미 받아 둔 것과 같은 주소라 바뀌지 않았으면 304 */
       if (res && res.ok && !res.redirected && /text\/html/i.test(res.headers.get('content-type') || '')) {
