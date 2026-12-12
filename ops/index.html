@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"/>
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'" /><!-- 라운드 621(대표님 12-12 22:29): 기본 보안 정책 — 플러그인(object) 금지 · base 주소 바꿔치기 금지. 외부 스크립트 주소 제한(script-src)은 결제 · 본인인증 실제 시험 뒤에 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <meta name="robots" content="noindex, nofollow"/>
 <meta name="theme-color" content="#0b0d12"/>
@@ -60,7 +61,7 @@
   <div class="err" id="err"></div>
   <div class="hint">· 키나 코드를 5번 틀리면 15분 동안 잠겨요 · 로그인은 8시간 뒤 자동으로 끝나요 · 기억한 기기는 30일(관리자 키는 기기에 저장하지 않아요 · 콘솔 › 🔐 보안에서 언제든 끊기)<br/>· 잠금 화면 · 홈 화면 위젯은 웹 앱이 만들 수 없어서, '실시간 지표' 바로가기(30초마다 새로고침)와 앱 아이콘 배지(처리 대기 건수)로 대신해요</div>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="./qrcode.js"></script><!-- 라운드 621(대표님 12-12 22:29): QR 그리기 프로그램을 외부 사이트(cdnjs) 대신 우리 사이트에서(같은 1.4.4 · MIT · npm qrcode-generator) -->
 <script>
 (function(){
   const API_DEFAULT = 'https://api.potmos.kr/functions/v1/api';   // 라운드 104: Supabase 사용자 지정 도메인(옛 supabase.co 주소도 계속 동작)
